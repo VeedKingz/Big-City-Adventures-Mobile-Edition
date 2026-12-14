@@ -1,0 +1,110 @@
+package com.bigcityadventures.mobile
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.bigcityadventures.mobile.audio.SoundEffects
+import com.bigcityadventures.mobile.data.ProgressRepository
+import com.bigcityadventures.mobile.model.AppDestination
+import com.bigcityadventures.mobile.ui.screens.HiddenObjectScreen
+import com.bigcityadventures.mobile.ui.screens.HomeScreen
+import com.bigcityadventures.mobile.ui.screens.PassportScreen
+import com.bigcityadventures.mobile.ui.screens.PuzzleScreen
+import com.bigcityadventures.mobile.ui.theme.BigCityAdventuresTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        val progressRepo = ProgressRepository(applicationContext)
+        val soundEffects = SoundEffects().apply {
+            enabled = progressRepo.isSoundEnabled()
+        }
+
+        setContent {
+            BigCityAdventuresTheme {
+                var destination by remember { mutableStateOf<AppDestination>(AppDestination.Home) }
+                var progressMap by remember { mutableStateOf(progressRepo.loadAll()) }
+                var soundEnabled by remember { mutableStateOf(progressRepo.isSoundEnabled()) }
+
+                DisposableEffect(Unit) {
+                    onDispose { soundEffects.release() }
+                }
+
+                BackHandler(enabled = destination != AppDestination.Home) {
+                    destination = AppDestination.Home
+                }
+
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    when (val dest = destination) {
+                        AppDestination.Home -> HomeScreen(
+                            progressMap = progressMap,
+                            soundEnabled = soundEnabled,
+                            onToggleSound = {
+                                soundEnabled = !soundEnabled
+                                soundEffects.enabled = soundEnabled
+                                progressRepo.setSoundEnabled(soundEnabled)
+                            },
+                            onOpenDistrict = { districtId ->
+                                destination = AppDestination.HiddenObject(districtId)
+                            },
+                            onOpenPuzzle = { districtId ->
+                                destination = AppDestination.StampPuzzle(districtId)
+                            },
+                            onOpenPassport = {
+                                destination = AppDestination.Passport
+                            }
+                        )
+
+                        is AppDestination.HiddenObject -> HiddenObjectScreen(
+                            districtId = dest.districtId,
+                            soundEffects = soundEffects,
+                            onBack = { destination = AppDestination.Home },
+                            onOpenPuzzle = { districtId ->
+                                destination = AppDestination.StampPuzzle(districtId)
+                            },
+                            onRunCompleted = { stars, score, elapsed, goldenFound ->
+                                progressRepo.saveHiddenObjectRun(
+                                    districtId = dest.districtId,
+                                    stars = stars,
+                                    score = score,
+                                    elapsedSeconds = elapsed,
+                                    goldenFound = goldenFound
+                                )
+                                progressMap = progressRepo.loadAll()
+                            }
+                        )
+
+                        is AppDestination.StampPuzzle -> PuzzleScreen(
+                            districtId = dest.districtId,
+                            soundEffects = soundEffects,
+                            onBack = { destination = AppDestination.Home },
+                            onStampEarned = {
+                                progressRepo.markStampEarned(dest.districtId)
+                                progressMap = progressRepo.loadAll()
+                            }
+                        )
+
+                        AppDestination.Passport -> PassportScreen(
+                            progressMap = progressMap,
+                            onBack = { destination = AppDestination.Home },
+                            onResetProgress = {
+                                progressRepo.resetAll()
+                                progressMap = progressRepo.loadAll()
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Big City Adventures: Mobile Edition",
+  "description": "Original hidden-object and postcard puzzle game with a native Android Kotlin/Compose project and interactive web preview.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
