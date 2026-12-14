@@ -215,10 +215,10 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
     if (worldX < 0 || worldX > SCENE_WIDTH || worldY < 0 || worldY > SCENE_HEIGHT) return;
 
     const clickable = [...activeTargets, ...(goldenItem && !foundIds.includes(goldenItem.id) ? [goldenItem] : [])];
-    const hit = clickable.find((item) => {
-      const dist = Math.hypot(worldX - item.x, worldY - item.y);
-      return dist <= (item.hitRadius ?? 44);
-    });
+    const hit = clickable
+      .map((item) => ({ item, dist: Math.hypot(worldX - item.x, worldY - item.y) }))
+      .filter(({ item, dist }) => dist <= Math.max(item.hitRadius ?? 44, 60))
+      .sort((a, b) => a.dist - b.dist)[0]?.item;
 
     if (hit) {
       const nextFound = [...foundIds, hit.id];

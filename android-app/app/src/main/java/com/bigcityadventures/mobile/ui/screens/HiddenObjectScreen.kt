@@ -8,8 +8,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -183,6 +186,65 @@ fun HiddenObjectScreen(
         return newPanX.coerceIn(-maxOffsetX, maxOffsetX) to newPanY.coerceIn(-maxOffsetY, maxOffsetY)
     }
 
+    fun handleCanvasTap(tapOffset: Offset) {
+        if (isPaused || isGameOver || isVictory) return
+        val (totalScale, originX, originY) = computeTransform()
+        val worldX = (tapOffset.x - originX) / totalScale
+        val worldY = (tapOffset.y - originY) / totalScale
+        if (worldX < 0f || worldX > SCENE_WIDTH || worldY < 0f || worldY > SCENE_HEIGHT) return
+
+        val currentActiveTargets = primaryItems.filter { it.id !in foundIds }.take(4)
+        val clickable = currentActiveTargets + listOfNotNull(goldenItem?.takeIf { it.id !in foundIds })
+        val hit = clickable
+            .map { item ->
+                item to hypot((worldX - item.x).toDouble(), (worldY - item.y).toDouble()).toFloat()
+            }
+            .filter { (item, dist) -> dist <= maxOf(item.hitRadius, 62f) }
+            .minByOrNull { (_, dist) -> dist }
+            ?.first
+
+        if (hit != null) {
+            foundIds.add(hit.id)
+            if (hintedItemId == hit.id) hintedItemId = null
+            val now = System.currentTimeMillis()
+            combo = if (now - lastFindMs <= 6500L) (combo + 1).coerceAtMost(4) else 1
+            lastFindMs = now
+
+            val gained = if (hit.isGoldenBonus) 300 else 100 * combo
+            score += gained
+            feedbackBanner = if (hit.isGoldenBonus) {
+                soundEffects.playGolden()
+                "Golden Stamp! +$gained"
+            } else {
+                soundEffects.playFind()
+                if (combo > 1) "${hit.name} · x$combo (+$gained)" else "${hit.name} (+$gained)"
+            }
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            tapPulse = TapPulse(hit.x, hit.y, isHit = true)
+
+            val allPrimaryFound = primaryItems.all { it.id in foundIds }
+            if (allPrimaryFound) {
+                val finalScore = score + timeLeft * 5
+                score = finalScore
+                val elapsed = district.timeLimitSeconds - timeLeft
+                val stars = when {
+                    timeLeft >= district.timeLimitSeconds * 0.5f -> 3
+                    timeLeft >= district.timeLimitSeconds * 0.25f -> 2
+                    else -> 1
+                }
+                isVictory = true
+                soundEffects.playWin()
+                onRunCompleted(stars, finalScore, elapsed, goldenItem?.id in foundIds)
+            }
+        } else {
+            timeLeft = (timeLeft - 5).coerceAtLeast(0)
+            combo = 1
+            feedbackBanner = "Missed! -5s"
+            soundEffects.playMiss()
+            tapPulse = TapPulse(worldX, worldY, isHit = false)
+        }
+    }
+
     // Horizontal Split: Left Panoramic Scene + Right Side Quest Panel
     Row(
         modifier = Modifier
@@ -201,68 +263,45 @@ fun HiddenObjectScreen(
             Canvas(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(roundKey, isPaused, isGameOver, isVictory) {
-                        detectTransformGestures { _, pan, gestureZoom, _ ->
-                            if (isPaused || isGameOver || isVictory) return@detectTransformGestures
-                            val nextZoom = (zoom * gestureZoom).coerceIn(1f, 2.8f)
-                            val (cx, cy) = clampPan(panX + pan.x, panY + pan.y, nextZoom)
-                            zoom = nextZoom
-                            panX = cx
-                            panY = cy
-                        }
-                    }
-                    .pointerInput(roundKey, isPaused, isGameOver, isVictory, canvasSize) {
-                        detectTapGestures { tapOffset ->
-                            if (isPaused || isGameOver || isVictory) return@detectTapGestures
-                            val (totalScale, originX, originY) = computeTransform()
-                            val worldX = (tapOffset.x - originX) / totalScale
-                            val worldY = (tapOffset.y - originY) / totalScale
-                            if (worldX < 0f || worldX > SCENE_WIDTH || worldY < 0f || worldY > SCENE_HEIGHT) return@detectTapGestures
+                    .pointerInput(roundKey, districtId, canvasSize) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            if (isPaused || isGameOver || isVictory) return@awaitEachGesture
+                            var totalDrag = 0f
+                            var wasMultiTouch = false
+                            var lastPos = down.position
 
-                            val clickable = activeTargets + listOfNotNull(goldenItem?.takeIf { it.id !in foundIds })
-                            val hit = clickable.firstOrNull { item ->
-                                hypot((worldX - item.x).toDouble(), (worldY - item.y).toDouble()) <= item.hitRadius
-                            }
-
-                            if (hit != null) {
-                                foundIds.add(hit.id)
-                                if (hintedItemId == hit.id) hintedItemId = null
-                                val now = System.currentTimeMillis()
-                                combo = if (now - lastFindMs <= 6500L) (combo + 1).coerceAtMost(4) else 1
-                                lastFindMs = now
-
-                                val gained = if (hit.isGoldenBonus) 300 else 100 * combo
-                                score += gained
-                                feedbackBanner = if (hit.isGoldenBonus) {
-                                    soundEffects.playGolden()
-                                    "Golden Stamp! +$gained"
-                                } else {
-                                    soundEffects.playFind()
-                                    if (combo > 1) "${hit.name} · x$combo (+$gained)" else "${hit.name} (+$gained)"
-                                }
-                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                tapPulse = TapPulse(hit.x, hit.y, isHit = true)
-
-                                val allPrimaryFound = primaryItems.all { it.id in foundIds }
-                                if (allPrimaryFound) {
-                                    val finalScore = score + timeLeft * 5
-                                    score = finalScore
-                                    val elapsed = district.timeLimitSeconds - timeLeft
-                                    val stars = when {
-                                        timeLeft >= district.timeLimitSeconds * 0.5f -> 3
-                                        timeLeft >= district.timeLimitSeconds * 0.25f -> 2
-                                        else -> 1
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val pressed = event.changes.filter { it.pressed }
+                                if (pressed.size >= 2) {
+                                    wasMultiTouch = true
+                                    val gestureZoom = event.calculateZoom()
+                                    val pan = event.calculatePan()
+                                    val nextZoom = (zoom * gestureZoom).coerceIn(1f, 2.8f)
+                                    val (cx, cy) = clampPan(panX + pan.x, panY + pan.y, nextZoom)
+                                    zoom = nextZoom
+                                    panX = cx
+                                    panY = cy
+                                    event.changes.forEach { if (it.positionChanged()) it.consume() }
+                                } else if (pressed.size == 1) {
+                                    val p = pressed.first()
+                                    val delta = p.position - lastPos
+                                    totalDrag += hypot(delta.x.toDouble(), delta.y.toDouble()).toFloat()
+                                    lastPos = p.position
+                                    if (totalDrag > 18f && !wasMultiTouch) {
+                                        val (cx, cy) = clampPan(panX + delta.x, panY + delta.y, zoom)
+                                        panX = cx
+                                        panY = cy
+                                        p.consume()
                                     }
-                                    isVictory = true
-                                    soundEffects.playWin()
-                                    onRunCompleted(stars, finalScore, elapsed, goldenItem?.id in foundIds)
+                                } else {
+                                    if (!wasMultiTouch && totalDrag <= 22f) {
+                                        val releasePos = event.changes.firstOrNull()?.position ?: lastPos
+                                        handleCanvasTap(releasePos)
+                                    }
+                                    break
                                 }
-                            } else {
-                                timeLeft = (timeLeft - 5).coerceAtLeast(0)
-                                combo = 1
-                                feedbackBanner = "Missed! -5s"
-                                soundEffects.playMiss()
-                                tapPulse = TapPulse(worldX, worldY, isHit = false)
                             }
                         }
                     }
