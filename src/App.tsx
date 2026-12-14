@@ -1,30 +1,50 @@
-import { useState } from 'react';
-import { CheckCircle2, Lock, MapPin, Play, Puzzle, Star } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  CheckCircle2,
+  Lock,
+  MapPin,
+  Play,
+  Puzzle,
+  RotateCw,
+  Smartphone,
+  Star,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import {
   DISTRICTS,
   DistrictProgress,
+  SCENE_HEIGHT,
+  SCENE_WIDTH,
   loadProgressMap,
   saveProgressMap,
 } from './game/catalog';
+import { drawDistrictScene } from './game/sceneCanvas';
 import { soundFx } from './game/sound';
 import { AndroidBuildView } from './components/AndroidBuildView';
 import { HiddenObjectPlay } from './components/HiddenObjectPlay';
 import { PassportView } from './components/PassportView';
 import { SlidingPuzzle } from './components/SlidingPuzzle';
 
-type ActiveTab = 'itinerary' | 'passport' | 'android';
-type PlayMode =
-  | { kind: 'browse' }
+type ScreenState =
+  | { kind: 'title' }
+  | { kind: 'district_select' }
   | { kind: 'scene'; districtId: string }
-  | { kind: 'puzzle'; districtId: string };
+  | { kind: 'puzzle'; districtId: string }
+  | { kind: 'passport' }
+  | { kind: 'android_build' };
+
+const GAME_LOGO_URL = '/assets/aistudio/1797222887647_128d302a.jpg';
 
 export default function App() {
-  const [tab, setTab] = useState<ActiveTab>('itinerary');
-  const [playMode, setPlayMode] = useState<PlayMode>({ kind: 'browse' });
+  const [screen, setScreen] = useState<ScreenState>({ kind: 'title' });
   const [progressMap, setProgressMap] = useState<Record<string, DistrictProgress>>(() =>
     loadProgressMap()
   );
   const [soundEnabled, setSoundEnabled] = useState(true);
+  const backdropCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const totalStars = Object.values(progressMap).reduce((sum, item) => sum + item.stars, 0);
   const maxStars = DISTRICTS.length * 3;
@@ -35,6 +55,19 @@ export default function App() {
       const unlocked = idx === 0 || progressMap[DISTRICTS[idx - 1].id]?.completed;
       return unlocked && !progressMap[d.id]?.completed;
     }) ?? DISTRICTS[0];
+
+  // Render illustrated harbour sunset canvas behind the main menu
+  useEffect(() => {
+    if (screen.kind !== 'title' && screen.kind !== 'district_select') return;
+    const canvas = backdropCanvasRef.current;
+    if (!canvas) return;
+    canvas.width = SCENE_WIDTH;
+    canvas.height = SCENE_HEIGHT;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      drawDistrictScene(ctx, 'HARBOUR_SAILS');
+    }
+  }, [screen.kind]);
 
   const handleToggleSound = () => {
     const next = !soundEnabled;
@@ -107,179 +140,151 @@ export default function App() {
   };
 
   const activeDistrict =
-    playMode.kind === 'browse'
-      ? nextPlayableDistrict
-      : DISTRICTS.find((d) => d.id === playMode.districtId) ?? DISTRICTS[0];
+    screen.kind === 'scene' || screen.kind === 'puzzle'
+      ? DISTRICTS.find((d) => d.id === screen.districtId) ?? DISTRICTS[0]
+      : nextPlayableDistrict;
 
   return (
-    <div className="min-h-screen bg-[#F6F4EE] text-[#10212F]">
-      {/* Top Navigation Bar (3-zone contract) */}
-      <header className="sticky top-0 z-30 bg-[#F6F4EE]/95 backdrop-blur-sm border-b border-[#E2DDD2]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-          <button
-            type="button"
-            onClick={() => {
-              setTab('itinerary');
-              setPlayMode({ kind: 'browse' });
-            }}
-            className="font-display text-lg font-bold tracking-tight text-[#0E293B] whitespace-nowrap shrink-0 text-left"
-          >
-            Big City Adventures: Mobile Edition
-          </button>
+    <div className="min-h-screen w-full bg-[#091B28] flex items-center justify-center p-2 sm:p-4 select-none">
+      {/* Portrait Orientation Lock Notice for Mobile Vertical View */}
+      <div className="fixed inset-0 z-50 bg-[#091B28] text-white hidden max-md:portrait:flex flex-col items-center justify-center p-6 text-center">
+        <RotateCw className="w-12 h-12 text-amber-400 mb-4" />
+        <h1 className="font-display text-2xl font-bold">Rotate to Horizontal View</h1>
+        <p className="text-sm text-sky-200 mt-2 max-w-xs">
+          Big City Adventures: Mobile Edition is designed for landscape play. Turn your device sideways to begin.
+        </p>
+      </div>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[#526273]">
-            <button
-              type="button"
-              onClick={() => {
-                setTab('itinerary');
-                setPlayMode({ kind: 'browse' });
+      {/* Horizontal 16:9 Game Stage */}
+      <div className="w-full max-w-[1160px] aspect-video max-h-[92vh] rounded-2xl overflow-hidden border-2 border-[#D97706]/80 shadow-2xl relative bg-[#0E293B]">
+        {screen.kind === 'title' && (
+          <div className="relative w-full h-full flex items-center justify-between px-6 sm:px-10 py-6 gap-8">
+            {/* Illustrated Backdrop + Warm Evening Tint */}
+            <canvas
+              ref={backdropCanvasRef}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(105deg, rgba(9,27,40,0.88) 0%, rgba(14,41,59,0.72) 55%, rgba(30,27,75,0.86) 100%)',
               }}
-              className={`hover:text-[#10212F] transition-colors whitespace-nowrap shrink-0 ${
-                tab === 'itinerary' ? 'text-[#0E293B] underline underline-offset-8' : ''
-              }`}
-            >
-              Itinerary
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTab('passport');
-                setPlayMode({ kind: 'browse' });
-              }}
-              className={`hover:text-[#10212F] transition-colors whitespace-nowrap shrink-0 ${
-                tab === 'passport' ? 'text-[#0E293B] underline underline-offset-8' : ''
-              }`}
-            >
-              Passport
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTab('android');
-                setPlayMode({ kind: 'browse' });
-              }}
-              className={`hover:text-[#10212F] transition-colors whitespace-nowrap shrink-0 ${
-                tab === 'android' ? 'text-[#0E293B] underline underline-offset-8' : ''
-              }`}
-            >
-              Android Build
-            </button>
-          </nav>
+            />
 
-          <button
-            type="button"
-            onClick={() => {
-              setTab('itinerary');
-              setPlayMode({ kind: 'scene', districtId: nextPlayableDistrict.id });
-            }}
-            className="px-4 py-2 rounded-lg bg-[#0E293B] hover:bg-[#163B54] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-          >
-            Play Next Stop
-          </button>
-        </div>
-      </header>
-
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        {/* Mobile Tab Switcher */}
-        <div className="flex md:hidden items-center gap-1 p-1 bg-[#EAE5D9] rounded-xl mb-5">
-          {(['itinerary', 'passport', 'android'] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => {
-                setTab(key);
-                setPlayMode({ kind: 'browse' });
-              }}
-              className={`flex-1 py-2 text-xs font-semibold rounded-lg capitalize transition-colors whitespace-nowrap ${
-                tab === key ? 'bg-white text-[#10212F] shadow-xs' : 'text-[#526273]'
-              }`}
-            >
-              {key === 'android' ? 'Android APK' : key}
-            </button>
-          ))}
-        </div>
-
-        {playMode.kind === 'scene' && (
-          <HiddenObjectPlay
-            district={activeDistrict}
-            soundEnabled={soundEnabled}
-            onToggleSound={handleToggleSound}
-            onBack={() => setPlayMode({ kind: 'browse' })}
-            onOpenPuzzle={() => setPlayMode({ kind: 'puzzle', districtId: activeDistrict.id })}
-            onRunCompleted={(stars, score, elapsed, goldenFound) =>
-              handleRunCompleted(activeDistrict.id, stars, score, elapsed, goldenFound)
-            }
-          />
-        )}
-
-        {playMode.kind === 'puzzle' && (
-          <SlidingPuzzle
-            district={activeDistrict}
-            onBack={() => setPlayMode({ kind: 'browse' })}
-            onStampEarned={() => handleStampEarned(activeDistrict.id)}
-          />
-        )}
-
-        {playMode.kind === 'browse' && tab === 'passport' && (
-          <PassportView progressMap={progressMap} onResetProgress={handleResetProgress} />
-        )}
-
-        {playMode.kind === 'browse' && tab === 'android' && <AndroidBuildView />}
-
-        {playMode.kind === 'browse' && tab === 'itinerary' && (
-          <div className="grid lg:grid-cols-12 gap-6 items-start">
-            {/* Left Intro & Tour Progress */}
-            <div className="lg:col-span-5 bg-[#0E293B] text-white rounded-2xl p-6 sm:p-7">
-              <p className="text-xs font-medium text-amber-200">
-                Original Hidden-Object Tour · Native Android + Web Preview
-              </p>
-              <h1 className="font-display text-3xl font-bold mt-2 leading-tight">
-                Explore four coastal districts and stamp your passport.
-              </h1>
-              <p className="text-sm text-sky-100/90 mt-3 leading-relaxed">
-                Search illustrated waterfront scenes for hidden keepsakes, uncover bonus Golden
-                Postcard Stamps, and unlock sliding tile puzzles in both the native Android Kotlin
-                app and this interactive browser preview.
-              </p>
-
-              <div className="grid grid-cols-2 gap-3 mt-6">
-                <div className="p-3.5 rounded-xl bg-white/10">
-                  <div className="text-xs text-sky-200">Stars Earned</div>
-                  <div className="font-display text-2xl font-bold mt-0.5 font-mono-tabular">
-                    {totalStars} / {maxStars}
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-white/10">
-                  <div className="text-xs text-sky-200">Passport Stamps</div>
-                  <div className="font-display text-2xl font-bold mt-0.5 font-mono-tabular">
-                    {stampsEarned} / {DISTRICTS.length}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-6 flex flex-wrap gap-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPlayMode({ kind: 'scene', districtId: nextPlayableDistrict.id })
-                  }
-                  className="px-4 py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-sm font-semibold flex items-center gap-2 transition-colors whitespace-nowrap"
-                >
-                  <Play className="w-4 h-4" />
-                  Start {nextPlayableDistrict.title}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('android')}
-                  className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-medium transition-colors whitespace-nowrap"
-                >
-                  GitHub APK Guide
-                </button>
+            {/* Left: Framed Official Game Logo */}
+            <div className="relative z-10 flex-1 h-full flex items-center justify-center">
+              <div className="h-[88%] aspect-square rounded-2xl overflow-hidden border-[3px] border-[#F59E0B] shadow-2xl bg-[#0E293B]">
+                <img
+                  src={GAME_LOGO_URL}
+                  alt="Big City Adventures: Mobile Edition"
+                  className="w-full h-full object-cover"
+                />
               </div>
             </div>
 
-            {/* Right District Itinerary List */}
-            <div className="lg:col-span-7 space-y-4">
+            {/* Right: Tactile Game Main Menu Panel */}
+            <div className="relative z-10 flex-1 max-w-[440px] h-[88%] bg-[#FAF5E8]/95 rounded-2xl border-2 border-[#D97706] shadow-2xl p-6 flex flex-col justify-between text-[#10212F]">
+              <div>
+                <p className="text-[11px] font-bold tracking-wider uppercase text-[#9A3412]">
+                  Main Menu
+                </p>
+                <h1 className="font-display text-2xl font-bold text-[#0E293B] mt-0.5">
+                  Ready for Departure
+                </h1>
+                <p className="text-xs text-[#526273] mt-1 font-mono-tabular">
+                  Next: {nextPlayableDistrict.title} · Stars {totalStars}/{maxStars} · Stamps{' '}
+                  {stampsEarned}/{DISTRICTS.length}
+                </p>
+              </div>
+
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setScreen({ kind: 'scene', districtId: nextPlayableDistrict.id })
+                  }
+                  className="w-full py-3 px-5 rounded-xl bg-gradient-to-b from-[#DC2626] to-[#991B1B] hover:from-[#EF4444] hover:to-[#B91C1C] text-white font-bold text-base shadow-md border border-amber-300/40 flex items-center justify-center gap-2.5 transition-transform active:scale-[0.99] whitespace-nowrap"
+                >
+                  <Play className="w-5 h-5 fill-white" />
+                  PLAY ADVENTURE
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setScreen({ kind: 'district_select' })}
+                  className="w-full py-2.5 px-5 rounded-xl bg-[#0E293B] hover:bg-[#163B54] text-white font-semibold text-sm flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                >
+                  <MapPin className="w-4 h-4 text-amber-300" />
+                  SELECT DISTRICT
+                </button>
+
+                <div className="grid grid-cols-3 gap-2 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setScreen({ kind: 'passport' })}
+                    className="py-2.5 px-2 rounded-xl bg-white hover:bg-amber-50 border border-[#D97706]/40 text-xs font-semibold text-[#0E293B] flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <BookOpen className="w-3.5 h-3.5 text-[#0F766E]" />
+                    Passport
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleSound}
+                    className="py-2.5 px-2 rounded-xl bg-white hover:bg-amber-50 border border-[#D97706]/40 text-xs font-semibold text-[#0E293B] flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    {soundEnabled ? (
+                      <Volume2 className="w-3.5 h-3.5 text-[#0E293B]" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5 text-[#526273]" />
+                    )}
+                    {soundEnabled ? 'Sound' : 'Muted'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScreen({ kind: 'android_build' })}
+                    className="py-2.5 px-2 rounded-xl bg-white hover:bg-amber-50 border border-[#D97706]/40 text-xs font-semibold text-[#0E293B] flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Smartphone className="w-3.5 h-3.5 text-[#D97706]" />
+                    APK Info
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {screen.kind === 'district_select' && (
+          <div className="relative w-full h-full flex flex-col justify-between p-6">
+            <canvas
+              ref={backdropCanvasRef}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-[#091B28]/85" />
+
+            <div className="relative z-10 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => setScreen({ kind: 'title' })}
+                  className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center"
+                  aria-label="Back to main menu"
+                >
+                  <ArrowLeft className="w-5 h-5" />
+                </button>
+                <div>
+                  <h2 className="font-display text-2xl font-bold text-white">
+                    Select City District
+                  </h2>
+                  <p className="text-xs text-amber-200 font-mono-tabular">
+                    Stars {totalStars}/{maxStars} · Stamps {stampsEarned}/{DISTRICTS.length}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Horizontal 4-Card District Carousel */}
+            <div className="relative z-10 grid grid-cols-4 gap-3.5 flex-1 mt-5">
               {DISTRICTS.map((district, idx) => {
                 const p = progressMap[district.id];
                 const unlocked = idx === 0 || progressMap[DISTRICTS[idx - 1].id]?.completed;
@@ -287,89 +292,82 @@ export default function App() {
                 return (
                   <div
                     key={district.id}
-                    className="bg-white rounded-2xl border border-[#E2DDD2] p-5 transition-colors"
+                    className={`rounded-2xl p-4 flex flex-col justify-between border-2 ${
+                      unlocked
+                        ? 'bg-[#FAF5E8] border-[#F59E0B] text-[#10212F]'
+                        : 'bg-slate-900/80 border-slate-700 text-slate-300'
+                    }`}
                   >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <div
-                          className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
-                          style={{
-                            backgroundColor: unlocked ? `${district.accentColor}1F` : '#E2E8F0',
-                            color: unlocked ? district.accentColor : '#526273',
-                          }}
-                        >
-                          {unlocked ? <MapPin className="w-5 h-5" /> : <Lock className="w-5 h-5" />}
-                        </div>
-                        <div className="min-w-0">
-                          <h2 className="text-base font-semibold text-[#10212F] truncate">
-                            {district.orderIndex + 1}. {district.title}
-                          </h2>
-                          <p className="text-sm text-[#526273] truncate">{district.subtitle}</p>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold uppercase text-[#B45309]">
+                          Stop {district.orderIndex + 1}
+                        </span>
+                        <div className="flex items-center gap-0.5">
+                          {[1, 2, 3].map((s) => (
+                            <Star
+                              key={s}
+                              className={`w-3.5 h-3.5 ${
+                                s <= (p?.stars ?? 0)
+                                  ? 'text-amber-500 fill-amber-500'
+                                  : 'text-slate-400/50'
+                              }`}
+                            />
+                          ))}
                         </div>
                       </div>
-
-                      <div className="flex items-center gap-0.5 shrink-0">
-                        {[1, 2, 3].map((s) => (
-                          <Star
-                            key={s}
-                            className={`w-4 h-4 ${
-                              s <= (p?.stars ?? 0)
-                                ? 'text-amber-500 fill-amber-500'
-                                : 'text-slate-300'
-                            }`}
-                          />
-                        ))}
-                      </div>
+                      <h3 className="font-display text-base font-bold mt-2 leading-snug">
+                        {district.title}
+                      </h3>
+                      <p
+                        className={`text-xs mt-0.5 ${
+                          unlocked ? 'text-[#526273]' : 'text-slate-400'
+                        }`}
+                      >
+                        {district.subtitle}
+                      </p>
                     </div>
 
                     {!unlocked ? (
-                      <p className="text-sm text-[#526273] mt-3">
-                        Complete the previous district to unlock this stop.
-                      </p>
+                      <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                        <Lock className="w-3.5 h-3.5" />
+                        Complete Stop {idx}
+                      </div>
                     ) : (
-                      <div className="mt-4">
+                      <div className="space-y-2">
                         {p?.completed && (
-                          <div className="flex items-center gap-2 text-xs text-[#526273] mb-3 font-mono-tabular">
-                            <span className="text-[#0E293B] font-semibold">
-                              Best: {p.bestScore} pts
-                            </span>
-                            <span aria-hidden="true">·</span>
-                            <span
-                              className={`flex items-center gap-1 font-semibold ${
-                                p.stampEarned ? 'text-[#0F766E]' : 'text-[#D97706]'
-                              }`}
-                            >
-                              {p.stampEarned && <CheckCircle2 className="w-3.5 h-3.5" />}
-                              {p.stampEarned ? 'Stamp Earned' : 'Stamp Available'}
-                            </span>
+                          <div className="flex items-center justify-between text-[11px] font-mono-tabular text-[#0E293B]">
+                            <span>Best {p.bestScore}</span>
+                            {p.stampEarned && (
+                              <span className="flex items-center gap-1 text-[#0F766E] font-semibold">
+                                <CheckCircle2 className="w-3 h-3" />
+                                Stamped
+                              </span>
+                            )}
                           </div>
                         )}
-
-                        <div className="flex items-center gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setScreen({ kind: 'scene', districtId: district.id })
+                          }
+                          className="w-full py-2 px-3 rounded-xl bg-[#0E293B] hover:bg-[#163B54] text-white text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap"
+                        >
+                          <Play className="w-3.5 h-3.5" />
+                          {p?.completed ? 'Replay' : 'Explore'}
+                        </button>
+                        {p?.completed && (
                           <button
                             type="button"
                             onClick={() =>
-                              setPlayMode({ kind: 'scene', districtId: district.id })
+                              setScreen({ kind: 'puzzle', districtId: district.id })
                             }
-                            className="flex-1 py-2.5 px-4 rounded-xl bg-[#0E293B] hover:bg-[#163B54] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                            className="w-full py-1.5 px-3 rounded-xl border border-[#D97706]/50 bg-white hover:bg-amber-50 text-[#0E293B] text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap"
                           >
-                            <Play className="w-4 h-4" />
-                            {p?.completed ? 'Replay Hunt' : 'Explore Scene'}
+                            <Puzzle className="w-3.5 h-3.5" />
+                            Puzzle
                           </button>
-
-                          {p?.completed && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setPlayMode({ kind: 'puzzle', districtId: district.id })
-                              }
-                              className="py-2.5 px-4 rounded-xl border border-[#E2DDD2] hover:bg-[#F6F4EE] text-sm font-semibold flex items-center gap-2 transition-colors whitespace-nowrap"
-                            >
-                              <Puzzle className="w-4 h-4" />
-                              Puzzle
-                            </button>
-                          )}
-                        </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -378,7 +376,40 @@ export default function App() {
             </div>
           </div>
         )}
-      </main>
+
+        {screen.kind === 'scene' && (
+          <HiddenObjectPlay
+            district={activeDistrict}
+            soundEnabled={soundEnabled}
+            onToggleSound={handleToggleSound}
+            onBack={() => setScreen({ kind: 'title' })}
+            onOpenPuzzle={() => setScreen({ kind: 'puzzle', districtId: activeDistrict.id })}
+            onRunCompleted={(stars, score, elapsed, goldenFound) =>
+              handleRunCompleted(activeDistrict.id, stars, score, elapsed, goldenFound)
+            }
+          />
+        )}
+
+        {screen.kind === 'puzzle' && (
+          <SlidingPuzzle
+            district={activeDistrict}
+            onBack={() => setScreen({ kind: 'title' })}
+            onStampEarned={() => handleStampEarned(activeDistrict.id)}
+          />
+        )}
+
+        {screen.kind === 'passport' && (
+          <PassportView
+            progressMap={progressMap}
+            onBack={() => setScreen({ kind: 'title' })}
+            onResetProgress={handleResetProgress}
+          />
+        )}
+
+        {screen.kind === 'android_build' && (
+          <AndroidBuildView onBack={() => setScreen({ kind: 'title' })} />
+        )}
+      </div>
     </div>
   );
 }

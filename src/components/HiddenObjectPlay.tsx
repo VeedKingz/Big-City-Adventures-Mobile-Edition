@@ -101,7 +101,6 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
     resetRound();
   }, [district.id, resetRound]);
 
-  // Countdown timer
   useEffect(() => {
     if (isPaused || isVictory || isGameOver) return;
     const timer = window.setInterval(() => {
@@ -117,7 +116,6 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
     return () => window.clearInterval(timer);
   }, [isPaused, isVictory, isGameOver, roundKey]);
 
-  // Clear banner after 1.8s
   useEffect(() => {
     if (!banner) return;
     const t = window.setTimeout(() => setBanner(null), 1800);
@@ -149,7 +147,6 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
     };
   }, []);
 
-  // Animation loop for canvas rendering (hint pulse & tap ripples)
   useEffect(() => {
     let raf = 0;
     const render = (now: number) => {
@@ -295,57 +292,11 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
         : 1;
 
   return (
-    <div className="bg-[#0E293B] text-white rounded-2xl overflow-hidden border border-[#1E3A52] shadow-sm flex flex-col">
-      {/* Top Game HUD */}
-      <div className="flex items-center justify-between gap-3 px-3 py-2.5 bg-[#0E293B] border-b border-white/10">
-        <div className="flex items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={onBack}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors shrink-0"
-            aria-label="Back to itinerary"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div className="min-w-0">
-            <h2 className="text-sm font-semibold truncate">{district.title}</h2>
-            <p className="text-xs text-sky-200 font-mono-tabular">
-              {foundPrimaryCount}/{primaryItems.length} found · {score} pts
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <span
-            className={`font-mono-tabular text-sm font-semibold px-2 py-1 rounded-md ${
-              timeLeft <= 25 ? 'text-rose-200 bg-rose-950/60' : 'text-amber-200 bg-white/10'
-            }`}
-          >
-            {mins}:{secs.toString().padStart(2, '0')}
-          </span>
-          <button
-            type="button"
-            onClick={onToggleSound}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors"
-            aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
-          >
-            {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsPaused((p) => !p)}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors"
-            aria-label={isPaused ? 'Resume game' : 'Pause game'}
-          >
-            {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-          </button>
-        </div>
-      </div>
-
-      {/* Interactive Pan/Zoom Canvas */}
+    <div className="w-full h-full flex flex-row bg-[#0E293B] overflow-hidden">
+      {/* Left Panoramic Scene Canvas */}
       <div
         ref={containerRef}
-        className="relative w-full h-[360px] sm:h-[440px] bg-slate-950 select-none overflow-hidden touch-none cursor-crosshair"
+        className="relative flex-1 h-full bg-slate-950 select-none overflow-hidden touch-none cursor-crosshair"
         onPointerDown={(e) => {
           dragRef.current = {
             active: true,
@@ -384,14 +335,14 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
         <canvas ref={canvasRef} className="w-full h-full block" />
 
         {/* Zoom Controls */}
-        <div className="absolute top-3 right-3 flex flex-col gap-1.5">
+        <div className="absolute top-3 right-3 flex items-center gap-1.5">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               setZoom((z) => Math.min(2.8, z + 0.4));
             }}
-            className="w-10 h-10 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center border border-white/15"
+            className="w-9 h-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center border border-white/15"
             aria-label="Zoom in"
           >
             <ZoomIn className="w-4 h-4" />
@@ -404,7 +355,7 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
               setZoom(next);
               setPan((p) => clampPan(p.x, p.y, next));
             }}
-            className="w-10 h-10 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center border border-white/15"
+            className="w-9 h-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center border border-white/15"
             aria-label="Zoom out"
           >
             <ZoomOut className="w-4 h-4" />
@@ -416,27 +367,25 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
               setZoom(1);
               setPan({ x: 0, y: 0 });
             }}
-            className="w-10 h-10 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center border border-white/15"
+            className="w-9 h-9 rounded-full bg-slate-900/80 hover:bg-slate-900 text-white flex items-center justify-center border border-white/15"
             aria-label="Reset zoom"
           >
             <Focus className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Transient Hit/Miss Toast */}
         {banner && (
           <div className="absolute top-3 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-xs font-medium px-3.5 py-2 rounded-lg border border-white/15 pointer-events-none whitespace-nowrap">
             {banner}
           </div>
         )}
 
-        {/* Pause / Victory / Game Over Modal */}
         {(isPaused || isVictory || isGameOver) && (
           <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-5">
-            <div className="w-full max-w-sm bg-white text-[#10212F] rounded-2xl p-6 shadow-xl border border-[#E2DDD2] text-center">
+            <div className="w-full max-w-md bg-[#FAF5E8] text-[#10212F] rounded-2xl p-6 shadow-xl border-2 border-[#D97706] text-center">
               {isVictory && (
                 <>
-                  <div className="flex justify-center gap-1.5 mb-3">
+                  <div className="flex justify-center gap-1.5 mb-2">
                     {[1, 2, 3].map((i) => (
                       <Star
                         key={i}
@@ -448,25 +397,25 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
                   </div>
                   <h3 className="font-display text-xl font-bold">District Complete</h3>
                   <p className="text-sm font-semibold text-[#0F766E] mt-1 font-mono-tabular">
-                    Final Score: {score} {goldenFound ? '· Golden Stamp Found' : ''}
+                    Score: {score} {goldenFound ? '· Golden Stamp Found' : ''}
                   </p>
-                  <p className="text-sm text-[#526273] mt-3 leading-relaxed">{district.triviaFact}</p>
-                  <div className="mt-5 flex flex-col gap-2">
+                  <p className="text-xs text-[#526273] mt-2 leading-relaxed">{district.triviaFact}</p>
+                  <div className="mt-4 flex gap-2.5">
                     <button
                       type="button"
                       onClick={onOpenPuzzle}
-                      className="w-full py-2.5 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-[#0F766E] hover:bg-[#0D5E57] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                     >
                       <Puzzle className="w-4 h-4" />
-                      Play Stamp Puzzle
+                      Stamp Puzzle
                     </button>
                     <button
                       type="button"
                       onClick={resetRound}
-                      className="w-full py-2.5 px-4 rounded-xl border border-[#E2DDD2] hover:bg-[#F6F4EE] text-sm font-medium flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                      className="flex-1 py-2.5 px-4 rounded-xl border border-[#D97706]/40 bg-white hover:bg-amber-50 text-sm font-medium flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
                     >
                       <RotateCcw className="w-4 h-4" />
-                      Replay Scene
+                      Replay
                     </button>
                   </div>
                 </>
@@ -475,23 +424,23 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
               {isGameOver && !isVictory && (
                 <>
                   <h3 className="font-display text-xl font-bold">Time Expired</h3>
-                  <p className="text-sm text-[#526273] mt-2">
-                    Zoom in or drag across the boardwalk to inspect props closely, or tap Hint when stuck.
+                  <p className="text-xs text-[#526273] mt-2">
+                    Zoom in or drag across the scene to inspect props closely, or tap Hint when stuck.
                   </p>
-                  <div className="mt-5 flex flex-col gap-2">
+                  <div className="mt-4 flex gap-2.5">
                     <button
                       type="button"
                       onClick={resetRound}
-                      className="w-full py-2.5 px-4 rounded-xl bg-[#0E293B] text-white text-sm font-semibold whitespace-nowrap"
+                      className="flex-1 py-2.5 px-4 rounded-xl bg-[#0E293B] text-white text-sm font-semibold whitespace-nowrap"
                     >
                       Try Again
                     </button>
                     <button
                       type="button"
                       onClick={onBack}
-                      className="w-full py-2.5 px-4 rounded-xl border border-[#E2DDD2] text-sm font-medium whitespace-nowrap"
+                      className="flex-1 py-2.5 px-4 rounded-xl border border-[#E2DDD2] bg-white text-sm font-medium whitespace-nowrap"
                     >
-                      Back to Itinerary
+                      Main Menu
                     </button>
                   </div>
                 </>
@@ -500,7 +449,7 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
               {isPaused && !isVictory && !isGameOver && (
                 <>
                   <h3 className="font-display text-xl font-bold">Game Paused</h3>
-                  <div className="mt-5 flex flex-col gap-2">
+                  <div className="mt-4 flex flex-col gap-2">
                     <button
                       type="button"
                       onClick={() => setIsPaused(false)}
@@ -508,20 +457,22 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
                     >
                       Resume
                     </button>
-                    <button
-                      type="button"
-                      onClick={resetRound}
-                      className="w-full py-2.5 px-4 rounded-xl border border-[#E2DDD2] text-sm font-medium whitespace-nowrap"
-                    >
-                      Restart Scene
-                    </button>
-                    <button
-                      type="button"
-                      onClick={onBack}
-                      className="w-full py-2.5 px-4 rounded-xl border border-[#E2DDD2] text-sm font-medium whitespace-nowrap"
-                    >
-                      Exit to Itinerary
-                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={resetRound}
+                        className="flex-1 py-2.5 px-4 rounded-xl border border-[#E2DDD2] bg-white text-sm font-medium whitespace-nowrap"
+                      >
+                        Restart
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onBack}
+                        className="flex-1 py-2.5 px-4 rounded-xl border border-[#E2DDD2] bg-white text-sm font-medium whitespace-nowrap"
+                      >
+                        Main Menu
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
@@ -530,38 +481,85 @@ export const HiddenObjectPlay: React.FC<HiddenObjectPlayProps> = ({
         )}
       </div>
 
-      {/* Bottom Thumb-Zone Target Checklist */}
-      <div className="bg-white text-[#10212F] p-3.5 border-t border-[#E2DDD2]">
-        <div className="flex items-center justify-between gap-3 mb-2.5">
-          <p className="text-xs text-[#526273]">
-            {goldenFound ? 'Find these objects · Golden Stamp collected' : 'Find these objects · Bonus: Golden Stamp'}
+      {/* Right Side Quest & Controls Panel (Horizontal Layout) */}
+      <aside className="w-60 sm:w-64 h-full bg-[#FAF5E8] text-[#10212F] border-l-2 border-[#D97706]/50 p-3.5 flex flex-col justify-between shrink-0">
+        <div>
+          <div className="flex items-center justify-between gap-1">
+            <button
+              type="button"
+              onClick={onBack}
+              className="w-9 h-9 rounded-lg hover:bg-amber-900/10 flex items-center justify-center transition-colors"
+              aria-label="Back to main menu"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#0E293B]" />
+            </button>
+            <span
+              className={`font-mono-tabular text-sm font-bold px-2.5 py-1 rounded-lg ${
+                timeLeft <= 25 ? 'bg-rose-100 text-rose-700' : 'bg-[#0E293B] text-amber-200'
+              }`}
+            >
+              {mins}:{secs.toString().padStart(2, '0')}
+            </span>
+            <div className="flex items-center">
+              <button
+                type="button"
+                onClick={onToggleSound}
+                className="w-9 h-9 rounded-lg hover:bg-amber-900/10 flex items-center justify-center transition-colors"
+                aria-label={soundEnabled ? 'Mute sound' : 'Unmute sound'}
+              >
+                {soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsPaused((p) => !p)}
+                className="w-9 h-9 rounded-lg hover:bg-amber-900/10 flex items-center justify-center transition-colors"
+                aria-label={isPaused ? 'Resume game' : 'Pause game'}
+              >
+                {isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+
+          <h2 className="font-display text-base font-bold text-[#0E293B] mt-2 truncate">
+            {district.title}
+          </h2>
+          <p className="text-xs text-[#526273] font-mono-tabular">
+            {foundPrimaryCount}/{primaryItems.length} found · {score} pts
           </p>
-          <button
-            type="button"
-            onClick={triggerHint}
-            disabled={hintsLeft <= 0 || activeTargets.length === 0 || isPaused || isVictory || isGameOver}
-            className="px-3 py-1.5 rounded-lg bg-[#D97706] hover:bg-[#B45309] disabled:opacity-45 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
-          >
-            <Lightbulb className="w-3.5 h-3.5" />
-            Hint ({hintsLeft})
-          </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="space-y-2 my-2">
+          <p
+            className={`text-[11px] font-semibold ${
+              goldenFound ? 'text-[#0F766E]' : 'text-[#B45309]'
+            }`}
+          >
+            {goldenFound ? 'Golden Stamp Collected' : 'Bonus: Golden Stamp'}
+          </p>
           {activeTargets.map((item) => (
             <div
               key={item.id}
-              className={`px-3 py-2.5 rounded-xl border text-center text-xs font-semibold truncate ${
+              className={`px-3 py-2.5 rounded-xl border text-xs font-semibold truncate ${
                 hintedId === item.id
-                  ? 'bg-amber-50 border-amber-500 text-amber-900'
-                  : 'bg-[#F6F4EE] border-[#E2DDD2] text-[#10212F]'
+                  ? 'bg-amber-100 border-amber-500 text-amber-950'
+                  : 'bg-white border-[#E2DDD2] text-[#0E293B]'
               }`}
             >
               {item.name}
             </div>
           ))}
         </div>
-      </div>
+
+        <button
+          type="button"
+          onClick={triggerHint}
+          disabled={hintsLeft <= 0 || activeTargets.length === 0 || isPaused || isVictory || isGameOver}
+          className="w-full py-2.5 px-3 rounded-xl bg-[#D97706] hover:bg-[#B45309] disabled:opacity-45 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
+        >
+          <Lightbulb className="w-4 h-4" />
+          Hint ({hintsLeft})
+        </button>
+      </aside>
     </div>
   );
 };

@@ -9,11 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.sp
 import com.bigcityadventures.mobile.audio.SoundEffects
 import com.bigcityadventures.mobile.data.DistrictCatalog
 import com.bigcityadventures.mobile.ui.theme.HairlineBorder
-import com.bigcityadventures.mobile.ui.theme.HarbourAmber
 import com.bigcityadventures.mobile.ui.theme.HarbourNavy
 import com.bigcityadventures.mobile.ui.theme.HarbourTeal
 import com.bigcityadventures.mobile.ui.theme.MutedSlate
@@ -95,65 +94,24 @@ fun PuzzleScreen(
     var solved by remember(districtId) { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
+            .padding(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // Top App Bar
-        Row(
+        // Left: Square 4x4 Sliding Board
+        Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(HarbourNavy)
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .weight(1f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
-                }
-                Column {
-                    Text(
-                        text = "${district.stampTitle} Stamp",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Moves: $moves",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFFBAE6FD)
-                    )
-                }
-            }
-            IconButton(
-                onClick = {
-                    board = createSolvableBoard()
-                    moves = 0
-                    solved = false
-                }
-            ) {
-                Icon(Icons.Rounded.Refresh, contentDescription = "Shuffle", tint = Color.White)
-            }
-        }
-
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = district.puzzleHint,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MutedSlate
-            )
-
-            // 4x4 Sliding Grid
             Surface(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxHeight(0.95f)
                     .aspectRatio(1f),
                 shape = RoundedCornerShape(18.dp),
                 color = Color(0xFFE7E2D6)
@@ -200,8 +158,7 @@ fun PuzzleScreen(
                                                 val emptyIdx = board.indexOf(0)
                                                 val emptyRow = emptyIdx / 4
                                                 val emptyCol = emptyIdx % 4
-                                                val isAdjacent = abs(row - emptyRow) + abs(col - emptyCol) == 1
-                                                if (isAdjacent) {
+                                                if (abs(row - emptyRow) + abs(col - emptyCol) == 1) {
                                                     val next = board.toMutableList()
                                                     next[emptyIdx] = tileValue
                                                     next[idx] = 0
@@ -221,7 +178,7 @@ fun PuzzleScreen(
                                         Text(
                                             text = tileValue.toString(),
                                             color = Color.White,
-                                            fontSize = 24.sp,
+                                            fontSize = 22.sp,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -231,50 +188,85 @@ fun PuzzleScreen(
                     }
                 }
             }
+        }
 
-            if (solved) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, HairlineBorder, RoundedCornerShape(16.dp)),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surface
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
+        // Right: Puzzle Info & Controls
+        Surface(
+            modifier = Modifier
+                .weight(0.95f)
+                .fillMaxHeight(0.95f)
+                .border(1.dp, HairlineBorder, RoundedCornerShape(18.dp)),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = HarbourNavy)
+                        }
+                        Text(
+                            text = "${district.stampTitle} Stamp",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = HarbourNavy
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = district.puzzleHint,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MutedSlate
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Text(
+                        text = "Moves: $moves",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = HarbourNavy
+                    )
+                }
+
+                if (solved) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = HarbourTeal)
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "Passport Stamp Unlocked!",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = HarbourTeal
-                            )
+                            Text("Passport Stamp Unlocked!", style = MaterialTheme.typography.titleMedium, color = HarbourTeal)
                         }
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "${district.stampTitle} solved in $moves moves.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MutedSlate
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
                         Button(
                             onClick = onBack,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = HarbourNavy)
                         ) {
-                            Text("Return to City Map")
+                            Text("Return to Main Menu")
                         }
                     }
-                }
-            } else {
-                OutlinedButton(
-                    onClick = onBack,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Back to Tour Map")
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = {
+                                board = createSolvableBoard()
+                                moves = 0
+                                solved = false
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Shuffle")
+                        }
+                        Button(
+                            onClick = onBack,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = HarbourNavy)
+                        ) {
+                            Text("Main Menu")
+                        }
+                    }
                 }
             }
         }

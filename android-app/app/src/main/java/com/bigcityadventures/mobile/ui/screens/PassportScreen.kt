@@ -14,8 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -65,24 +66,30 @@ fun PassportScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(HarbourNavy)
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
+                }
+                Text(
+                    text = "Traveler's Passport",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = Color.White
+                )
             }
-            Text(
-                text = "Traveler's Passport",
-                style = MaterialTheme.typography.titleLarge,
-                color = Color.White
-            )
+            OutlinedButton(onClick = { confirmReset = true }) {
+                Text("Reset Progress", color = Color.White)
+            }
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(2),
+            modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             items(DistrictCatalog.districts) { district ->
@@ -95,38 +102,19 @@ fun PassportScreen(
                     color = MaterialTheme.colorScheme.surface
                 ) {
                     Row(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
+                            Text(district.stampTitle, style = MaterialTheme.typography.titleMedium, color = HarbourNavy)
+                            Text(district.title, style = MaterialTheme.typography.bodyMedium, color = MutedSlate)
+                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = district.stampTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = district.title,
-                                style = MaterialTheme.typography.bodyMedium,
+                                text = "Best: ${p.bestScore} · ${if (p.goldenFound) "Golden Stamp" else "Standard"}",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MutedSlate
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = "Best: ${p.bestScore} pts",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = HarbourNavy
-                                )
-                                Text("·", color = MutedSlate)
-                                Text(
-                                    text = if (p.goldenFound) "Golden Stamp Found" else "No Golden Stamp",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = if (p.goldenFound) HarbourAmber else MutedSlate
-                                )
-                            }
                         }
 
                         Column(horizontalAlignment = Alignment.End) {
@@ -134,16 +122,11 @@ fun PassportScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(if (p.stampEarned) HarbourTeal.copy(alpha = 0.14f) else Color(0xFFF1F5F9))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     if (p.stampEarned) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.CheckCircle,
-                                            contentDescription = null,
-                                            tint = HarbourTeal,
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = HarbourTeal, modifier = Modifier.size(15.dp))
                                         Spacer(modifier = Modifier.width(4.dp))
                                     }
                                     Text(
@@ -160,23 +143,13 @@ fun PassportScreen(
                                     Icon(
                                         imageVector = Icons.Rounded.Star,
                                         contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(15.dp),
                                         tint = if (i <= p.stars) HarbourAmber else Color(0xFFCBD5E1)
                                     )
                                 }
                             }
                         }
                     }
-                }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = { confirmReset = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Reset Passport Progress")
                 }
             }
         }

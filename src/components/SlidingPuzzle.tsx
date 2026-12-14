@@ -75,83 +75,88 @@ export const SlidingPuzzle: React.FC<SlidingPuzzleProps> = ({ district, onBack, 
   };
 
   return (
-    <div className="bg-white rounded-2xl border border-[#E2DDD2] overflow-hidden">
-      <div className="flex items-center justify-between px-4 py-3 bg-[#0E293B] text-white">
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onBack}
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-lg hover:bg-white/10 transition-colors"
-            aria-label="Back to itinerary"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <h2 className="text-sm font-semibold">{district.stampTitle} Stamp</h2>
-            <p className="text-xs text-sky-200 font-mono-tabular">Moves: {moves}</p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={reshuffle}
-          className="min-h-[40px] px-3 rounded-lg hover:bg-white/10 text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap"
-        >
-          <RotateCcw className="w-4 h-4" />
-          Shuffle
-        </button>
+    <div className="w-full h-full bg-[#0E293B] p-5 flex items-center justify-center gap-6">
+      {/* Left: Square 4x4 Tile Grid */}
+      <div className="h-full max-h-[420px] aspect-square bg-[#E7E2D6] p-3 rounded-2xl grid grid-cols-4 gap-2 border-2 border-[#D97706]">
+        {board.map((tile, idx) => {
+          if (tile === 0) {
+            return <div key={`empty-${idx}`} className="rounded-xl bg-[#D6CFC0]" />;
+          }
+          const correct = tile === idx + 1;
+          return (
+            <button
+              key={tile}
+              type="button"
+              onClick={() => handleTileTap(idx)}
+              className={`rounded-xl font-bold text-xl flex items-center justify-center transition-transform active:scale-95 border ${
+                correct
+                  ? 'bg-[#0F766E] border-teal-300 text-white'
+                  : 'bg-[#0E293B] border-slate-700 text-white hover:bg-[#163B54]'
+              }`}
+            >
+              {tile}
+            </button>
+          );
+        })}
       </div>
 
-      <div className="p-5 flex flex-col items-center">
-        <p className="text-sm text-[#526273] text-center max-w-md mb-5">{district.puzzleHint}</p>
-
-        <div className="w-full max-w-[340px] aspect-square bg-[#E7E2D6] p-2.5 rounded-2xl grid grid-cols-4 gap-2">
-          {board.map((tile, idx) => {
-            if (tile === 0) {
-              return <div key={`empty-${idx}`} className="rounded-xl bg-[#D6CFC0]" />;
-            }
-            const correct = tile === idx + 1;
-            return (
-              <button
-                key={tile}
-                type="button"
-                onClick={() => handleTileTap(idx)}
-                className={`rounded-xl font-bold text-xl flex items-center justify-center transition-transform active:scale-95 min-h-[44px] border ${
-                  correct
-                    ? 'bg-[#0F766E] border-teal-300 text-white'
-                    : 'bg-[#0E293B] border-slate-700 text-white hover:bg-[#163B54]'
-                }`}
-              >
-                {tile}
-              </button>
-            );
-          })}
+      {/* Right: Stamp Goal & Controls Plaque */}
+      <div className="flex-1 max-w-sm h-full max-h-[420px] bg-[#FAF5E8] rounded-2xl border-2 border-[#D97706] p-5 flex flex-col justify-between text-[#10212F]">
+        <div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onBack}
+              className="w-9 h-9 rounded-lg hover:bg-amber-900/10 flex items-center justify-center"
+              aria-label="Back to main menu"
+            >
+              <ArrowLeft className="w-4 h-4 text-[#0E293B]" />
+            </button>
+            <h2 className="font-display text-lg font-bold text-[#0E293B]">
+              {district.stampTitle} Stamp
+            </h2>
+          </div>
+          <p className="text-sm text-[#526273] mt-3 leading-relaxed">{district.puzzleHint}</p>
+          <p className="text-base font-bold text-[#0E293B] mt-4 font-mono-tabular">
+            Moves: {moves}
+          </p>
         </div>
 
         {solved ? (
-          <div className="w-full max-w-[340px] mt-5 p-4 rounded-xl bg-teal-50 border border-teal-200 text-center">
-            <div className="flex items-center justify-center gap-2 text-[#0F766E] font-semibold">
+          <div className="p-4 rounded-xl bg-teal-50 border border-teal-300 text-center">
+            <div className="flex items-center justify-center gap-2 text-[#0F766E] font-bold">
               <CheckCircle2 className="w-5 h-5" />
               Passport Stamp Unlocked
             </div>
             <p className="text-xs text-[#526273] mt-1">
-              {district.stampTitle} solved in {moves} moves.
+              Solved in {moves} moves.
             </p>
             <button
               type="button"
               onClick={onBack}
               className="mt-3 w-full py-2.5 px-4 rounded-xl bg-[#0E293B] text-white text-sm font-semibold whitespace-nowrap"
             >
-              Return to Itinerary
+              Main Menu
             </button>
           </div>
         ) : (
-          <button
-            type="button"
-            onClick={onBack}
-            className="mt-5 text-sm font-medium text-[#526273] hover:text-[#10212F] underline-offset-4 hover:underline"
-          >
-            Back to City Itinerary
-          </button>
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              onClick={reshuffle}
+              className="flex-1 py-2.5 px-3 rounded-xl border border-[#D97706]/50 bg-white hover:bg-amber-50 text-xs font-semibold flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <RotateCcw className="w-4 h-4" />
+              Shuffle
+            </button>
+            <button
+              type="button"
+              onClick={onBack}
+              className="flex-1 py-2.5 px-3 rounded-xl bg-[#0E293B] text-white text-xs font-semibold whitespace-nowrap"
+            >
+              Main Menu
+            </button>
+          </div>
         )}
       </div>
     </div>

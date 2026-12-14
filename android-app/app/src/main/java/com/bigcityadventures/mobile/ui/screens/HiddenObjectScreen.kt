@@ -8,11 +8,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,8 +68,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import com.bigcityadventures.mobile.audio.SoundEffects
 import com.bigcityadventures.mobile.data.DistrictCatalog
 import com.bigcityadventures.mobile.data.DistrictCatalog.SCENE_HEIGHT
@@ -79,14 +80,14 @@ import com.bigcityadventures.mobile.ui.theme.HarbourNavy
 import com.bigcityadventures.mobile.ui.theme.HarbourTeal
 import com.bigcityadventures.mobile.ui.theme.MutedSlate
 import kotlinx.coroutines.delay
+import java.util.Locale
 import kotlin.math.hypot
 import kotlin.math.min
 
 private data class TapPulse(
     val x: Float,
     val y: Float,
-    val isHit: Boolean,
-    val createdAtMs: Long
+    val isHit: Boolean
 )
 
 @Composable
@@ -121,13 +122,11 @@ fun HiddenObjectScreen(
     var canvasSize by remember { mutableStateOf(IntSize(1, 1)) }
 
     val haptics = LocalHapticFeedback.current
-
     val activeTargets = remember(foundIds.size, primaryItems) {
         primaryItems.filter { it.id !in foundIds }.take(4)
     }
     val goldenFound = goldenItem != null && goldenItem.id in foundIds
 
-    // Timer tick
     LaunchedEffect(roundKey, isPaused, isGameOver, isVictory) {
         while (!isPaused && !isGameOver && !isVictory) {
             delay(1000L)
@@ -140,7 +139,6 @@ fun HiddenObjectScreen(
         }
     }
 
-    // Clear transient feedback & tap pulse
     LaunchedEffect(feedbackBanner) {
         if (feedbackBanner != null) {
             delay(1800L)
@@ -185,64 +183,17 @@ fun HiddenObjectScreen(
         return newPanX.coerceIn(-maxOffsetX, maxOffsetX) to newPanY.coerceIn(-maxOffsetY, maxOffsetY)
     }
 
-    Column(
+    // Horizontal Split: Left Panoramic Scene + Right Side Quest Panel
+    Row(
         modifier = Modifier
             .fillMaxSize()
             .background(HarbourNavy)
     ) {
-        // Top HUD
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(HarbourNavy)
-                .padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Color.White)
-                }
-                Column {
-                    Text(
-                        text = district.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${foundIds.count { id -> primaryItems.any { it.id == id } }}/${primaryItems.size} found · Score $score",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFFBAE6FD)
-                    )
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                val mins = timeLeft / 60
-                val secs = timeLeft % 60
-                Text(
-                    text = String.format("%d:%02d", mins, secs),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (timeLeft <= 25) Color(0xFFFCA5A5) else Color(0xFFFDE68A),
-                    modifier = Modifier.padding(end = 4.dp)
-                )
-                IconButton(onClick = { isPaused = !isPaused }) {
-                    Icon(
-                        imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                        contentDescription = "Pause",
-                        tint = Color.White
-                    )
-                }
-            }
-        }
-
-        // Interactive Scene Canvas
+        // Scene Canvas Area
         Box(
             modifier = Modifier
-                .fillMaxWidth()
                 .weight(1f)
+                .fillMaxHeight()
                 .background(Color(0xFF0F172A))
                 .clipToBounds()
                 .onSizeChanged { canvasSize = it }
@@ -287,15 +238,14 @@ fun HiddenObjectScreen(
                                     "Golden Stamp! +$gained"
                                 } else {
                                     soundEffects.playFind()
-                                    if (combo > 1) "${hit.name} · x$combo Combo (+$gained)" else "${hit.name} (+$gained)"
+                                    if (combo > 1) "${hit.name} · x$combo (+$gained)" else "${hit.name} (+$gained)"
                                 }
                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                tapPulse = TapPulse(hit.x, hit.y, isHit = true, createdAtMs = now)
+                                tapPulse = TapPulse(hit.x, hit.y, isHit = true)
 
                                 val allPrimaryFound = primaryItems.all { it.id in foundIds }
                                 if (allPrimaryFound) {
-                                    val timeBonus = timeLeft * 5
-                                    val finalScore = score + timeBonus
+                                    val finalScore = score + timeLeft * 5
                                     score = finalScore
                                     val elapsed = district.timeLimitSeconds - timeLeft
                                     val stars = when {
@@ -312,7 +262,7 @@ fun HiddenObjectScreen(
                                 combo = 1
                                 feedbackBanner = "Missed! -5s"
                                 soundEffects.playMiss()
-                                tapPulse = TapPulse(worldX, worldY, isHit = false, createdAtMs = System.currentTimeMillis())
+                                tapPulse = TapPulse(worldX, worldY, isHit = false)
                             }
                         }
                     }
@@ -343,11 +293,11 @@ fun HiddenObjectScreen(
             }
 
             // Zoom Controls (top-right inside scene)
-            Column(
+            Row(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 ZoomControlButton(Icons.Rounded.ZoomIn, "Zoom In") {
                     zoom = (zoom + 0.4f).coerceAtMost(2.8f)
@@ -366,7 +316,6 @@ fun HiddenObjectScreen(
                 }
             }
 
-            // Transient feedback toast
             feedbackBanner?.let { msg ->
                 Surface(
                     modifier = Modifier
@@ -384,7 +333,6 @@ fun HiddenObjectScreen(
                 }
             }
 
-            // Pause or End Overlay
             if (isPaused || isGameOver || isVictory) {
                 Box(
                     modifier = Modifier
@@ -394,13 +342,13 @@ fun HiddenObjectScreen(
                 ) {
                     Surface(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(24.dp),
+                            .width(420.dp)
+                            .padding(16.dp),
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surface
                     ) {
                         Column(
-                            modifier = Modifier.padding(22.dp),
+                            modifier = Modifier.padding(20.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             when {
@@ -415,75 +363,65 @@ fun HiddenObjectScreen(
                                             Icon(
                                                 imageVector = Icons.Rounded.Star,
                                                 contentDescription = null,
-                                                modifier = Modifier.size(34.dp),
+                                                modifier = Modifier.size(30.dp),
                                                 tint = if (i <= stars) HarbourAmber else Color(0xFFCBD5E1)
                                             )
                                         }
                                     }
-                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     Text("District Complete!", style = MaterialTheme.typography.titleLarge)
                                     Text(
-                                        text = "Final Score: $score${if (goldenFound) " · Golden Stamp Found" else ""}",
+                                        text = "Score: $score${if (goldenFound) " · Golden Stamp Found" else ""}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = HarbourTeal,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.padding(top = 4.dp)
+                                        fontWeight = FontWeight.SemiBold
                                     )
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Text(
-                                        text = district.triviaFact,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MutedSlate
-                                    )
-                                    Spacer(modifier = Modifier.height(18.dp))
-                                    Button(
-                                        onClick = { onOpenPuzzle(district.id) },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = HarbourTeal)
-                                    ) {
-                                        Icon(Icons.Rounded.Extension, contentDescription = null)
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Play Stamp Puzzle")
-                                    }
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedButton(
-                                        onClick = { roundKey += 1 },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Icon(Icons.Rounded.Refresh, contentDescription = null)
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text("Replay Scene")
+                                    Text(district.triviaFact, style = MaterialTheme.typography.bodyMedium, color = MutedSlate)
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Button(
+                                            onClick = { onOpenPuzzle(district.id) },
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.buttonColors(containerColor = HarbourTeal)
+                                        ) {
+                                            Icon(Icons.Rounded.Extension, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Puzzle")
+                                        }
+                                        OutlinedButton(
+                                            onClick = { roundKey += 1 },
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Replay")
+                                        }
                                     }
                                 }
 
                                 isGameOver -> {
                                     Text("Time Expired", style = MaterialTheme.typography.titleLarge)
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = "Pinch to zoom in on waterfront props or use hints when an object blends in.",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MutedSlate
-                                    )
-                                    Spacer(modifier = Modifier.height(18.dp))
-                                    Button(
-                                        onClick = { roundKey += 1 },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        colors = ButtonDefaults.buttonColors(containerColor = HarbourNavy)
-                                    ) {
-                                        Text("Try Again")
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedButton(
-                                        onClick = onBack,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("Back to Map")
+                                    Text("Pinch to zoom in on props or use Hint when stuck.", style = MaterialTheme.typography.bodyMedium, color = MutedSlate)
+                                    Spacer(modifier = Modifier.height(14.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Button(
+                                            onClick = { roundKey += 1 },
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.buttonColors(containerColor = HarbourNavy)
+                                        ) {
+                                            Text("Try Again")
+                                        }
+                                        OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) {
+                                            Text("Main Menu")
+                                        }
                                     }
                                 }
 
                                 else -> {
                                     Text("Game Paused", style = MaterialTheme.typography.titleLarge)
-                                    Spacer(modifier = Modifier.height(16.dp))
+                                    Spacer(modifier = Modifier.height(14.dp))
                                     Button(
                                         onClick = { isPaused = false },
                                         modifier = Modifier.fillMaxWidth(),
@@ -492,18 +430,13 @@ fun HiddenObjectScreen(
                                         Text("Resume")
                                     }
                                     Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedButton(
-                                        onClick = { roundKey += 1 },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("Restart Scene")
-                                    }
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedButton(
-                                        onClick = onBack,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) {
-                                        Text("Exit to Itinerary")
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        OutlinedButton(onClick = { roundKey += 1 }, modifier = Modifier.weight(1f)) {
+                                            Text("Restart")
+                                        }
+                                        OutlinedButton(onClick = onBack, modifier = Modifier.weight(1f)) {
+                                            Text("Main Menu")
+                                        }
                                     }
                                 }
                             }
@@ -513,86 +446,118 @@ fun HiddenObjectScreen(
             }
         }
 
-        // Bottom Thumb-Zone Target Tray
+        // Right Side Quest & Controls Sidebar (Horizontal Mobile Ergonomics)
         Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface
+            modifier = Modifier
+                .width(230.dp)
+                .fillMaxHeight(),
+            color = Color(0xFFFAF5E8)
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
+                    .fillMaxSize()
                     .border(1.dp, HairlineBorder)
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = HarbourNavy)
+                        }
+                        val mins = timeLeft / 60
+                        val secs = timeLeft % 60
+                        Text(
+                            text = String.format(Locale.US, "%d:%02d", mins, secs),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (timeLeft <= 25) Color(0xFFDC2626) else HarbourNavy,
+                            fontWeight = FontWeight.Bold
+                        )
+                        IconButton(onClick = { isPaused = !isPaused }, modifier = Modifier.size(36.dp)) {
+                            Icon(
+                                imageVector = if (isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                                contentDescription = "Pause",
+                                tint = HarbourNavy
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = if (goldenFound) "Find These Objects · Golden Stamp Collected" else "Find These Objects · Bonus: Golden Stamp",
+                        text = district.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = HarbourNavy,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "${foundIds.count { id -> primaryItems.any { it.id == id } }}/${primaryItems.size} found · $score pts",
                         style = MaterialTheme.typography.labelMedium,
                         color = MutedSlate
                     )
-                    Button(
-                        onClick = {
-                            if (hintsRemaining > 0 && activeTargets.isNotEmpty()) {
-                                val nextTarget = activeTargets.first()
-                                hintedItemId = nextTarget.id
-                                hintsRemaining -= 1
-                                soundEffects.playHint()
-                                // Center view on hinted object smoothly if zoomed
-                                val (cx, cy) = clampPan(
-                                    (SCENE_WIDTH / 2f - nextTarget.x) * 0.6f,
-                                    (SCENE_HEIGHT / 2f - nextTarget.y) * 0.6f,
-                                    zoom
-                                )
-                                panX = cx
-                                panY = cy
-                            }
-                        },
-                        enabled = hintsRemaining > 0 && activeTargets.isNotEmpty() && !isPaused && !isVictory && !isGameOver,
-                        colors = ButtonDefaults.buttonColors(containerColor = HarbourAmber),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Icon(Icons.Rounded.Lightbulb, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Hint ($hintsRemaining)")
-                    }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                // 4 Active Target Cards
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (goldenFound) "Golden Stamp Collected" else "Bonus: Golden Stamp",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (goldenFound) HarbourTeal else HarbourAmber,
+                        fontWeight = FontWeight.SemiBold
+                    )
                     activeTargets.forEach { target ->
                         Box(
                             modifier = Modifier
-                                .weight(1f)
+                                .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (hintedItemId == target.id) Color(0xFFFEF3C7) else MaterialTheme.colorScheme.background
-                                )
+                                .background(if (hintedItemId == target.id) Color(0xFFFEF3C7) else Color.White)
                                 .border(
                                     1.dp,
                                     if (hintedItemId == target.id) HarbourAmber else HairlineBorder,
                                     RoundedCornerShape(10.dp)
                                 )
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center
+                                .padding(horizontal = 10.dp, vertical = 9.dp)
                         ) {
                             Text(
                                 text = target.name,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
+                                color = HarbourNavy,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
+                }
+
+                Button(
+                    onClick = {
+                        if (hintsRemaining > 0 && activeTargets.isNotEmpty()) {
+                            val nextTarget = activeTargets.first()
+                            hintedItemId = nextTarget.id
+                            hintsRemaining -= 1
+                            soundEffects.playHint()
+                            val (cx, cy) = clampPan(
+                                (SCENE_WIDTH / 2f - nextTarget.x) * 0.6f,
+                                (SCENE_HEIGHT / 2f - nextTarget.y) * 0.6f,
+                                zoom
+                            )
+                            panX = cx
+                            panY = cy
+                        }
+                    },
+                    enabled = hintsRemaining > 0 && activeTargets.isNotEmpty() && !isPaused && !isVictory && !isGameOver,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = HarbourAmber),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Rounded.Lightbulb, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Hint ($hintsRemaining)")
                 }
             }
         }
@@ -606,12 +571,12 @@ private fun ZoomControlButton(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier.size(42.dp),
+        modifier = Modifier.size(38.dp),
         shape = CircleShape,
         color = Color(0xCC0F172A)
     ) {
         IconButton(onClick = onClick) {
-            Icon(imageVector = icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(imageVector = icon, contentDescription = description, tint = Color.White, modifier = Modifier.size(18.dp))
         }
     }
 }
