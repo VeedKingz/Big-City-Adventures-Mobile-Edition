@@ -86,10 +86,12 @@ fun HomeScreen(
     val defaultStop = remember(progressMap) {
         DistrictCatalog.districts.firstOrNull { d ->
             val unlocked = d.orderIndex == 0 ||
-                (progressMap[DistrictCatalog.districts[d.orderIndex - 1].id]?.completed == true)
-            unlocked && (progressMap[d.id]?.completed != true)
+                (progressMap[DistrictCatalog.districts[d.orderIndex - 1].id]?.stampEarned == true)
+            unlocked && (progressMap[d.id]?.stampEarned != true)
         } ?: DistrictCatalog.districts.first()
     }
+    val defaultProgress = progressMap[defaultStop.id] ?: DistrictProgress()
+    val defaultNeedsPuzzle = defaultProgress.completed && !defaultProgress.stampEarned
     var showMapSelect by remember { mutableStateOf(false) }
 
     Box(modifier = Modifier.fillMaxSize()) {
@@ -172,7 +174,11 @@ fun HomeScreen(
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
-                                text = "Next Stop: ${defaultStop.title} · Stars $totalStars/$maxStars · Stamps $stampsCount/${DistrictCatalog.districts.size}",
+                                text = if (defaultNeedsPuzzle) {
+                                    "Next: ${defaultStop.title} Puzzle · Stars $totalStars/$maxStars · Stamps $stampsCount/${DistrictCatalog.districts.size}"
+                                } else {
+                                    "Next Stop: ${defaultStop.title} · Stars $totalStars/$maxStars · Stamps $stampsCount/${DistrictCatalog.districts.size}"
+                                },
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MutedSlate
                             )
@@ -180,7 +186,13 @@ fun HomeScreen(
 
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
-                                onClick = { onOpenDistrict(defaultStop.id) },
+                                onClick = {
+                                    if (defaultNeedsPuzzle) {
+                                        onOpenPuzzle(defaultStop.id)
+                                    } else {
+                                        onOpenDistrict(defaultStop.id)
+                                    }
+                                },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(50.dp),
@@ -189,7 +201,11 @@ fun HomeScreen(
                             ) {
                                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("PLAY ADVENTURE", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(
+                                    if (defaultNeedsPuzzle) "PLAY STAMP PUZZLE" else "PLAY ADVENTURE",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp
+                                )
                             }
 
                             Button(
@@ -284,7 +300,7 @@ fun HomeScreen(
                     itemsIndexed(DistrictCatalog.districts) { index, district ->
                         val progress = progressMap[district.id] ?: DistrictProgress()
                         val unlocked = index == 0 ||
-                            (progressMap[DistrictCatalog.districts[index - 1].id]?.completed == true)
+                            (progressMap[DistrictCatalog.districts[index - 1].id]?.stampEarned == true)
                         HorizontalDistrictCard(
                             district = district,
                             progress = progress,
@@ -366,7 +382,7 @@ private fun HorizontalDistrictCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = MutedSlate, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Complete previous stop", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
+                    Text("Complete previous puzzle", style = MaterialTheme.typography.labelMedium, color = MutedSlate)
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

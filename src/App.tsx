@@ -52,9 +52,28 @@ export default function App() {
 
   const nextPlayableDistrict =
     DISTRICTS.find((d, idx) => {
-      const unlocked = idx === 0 || progressMap[DISTRICTS[idx - 1].id]?.completed;
-      return unlocked && !progressMap[d.id]?.completed;
+      const unlocked = idx === 0 || progressMap[DISTRICTS[idx - 1].id]?.stampEarned;
+      return unlocked && !progressMap[d.id]?.stampEarned;
     }) ?? DISTRICTS[0];
+  const nextNeedsPuzzle =
+    Boolean(progressMap[nextPlayableDistrict.id]?.completed) &&
+    !progressMap[nextPlayableDistrict.id]?.stampEarned;
+
+  // Switch between Menu and Game peaceful background tracks
+  useEffect(() => {
+    const track = screen.kind === 'scene' || screen.kind === 'puzzle' ? 'game' : 'menu';
+    soundFx.playMusic(track);
+  }, [screen.kind]);
+
+  // Unlock Web audio on first pointer interaction
+  useEffect(() => {
+    const unlock = () => {
+      const track = screen.kind === 'scene' || screen.kind === 'puzzle' ? 'game' : 'menu';
+      soundFx.unlockAndSyncMusic(track);
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, [screen.kind]);
 
   // Render illustrated harbour sunset canvas behind the main menu
   useEffect(() => {
@@ -72,7 +91,7 @@ export default function App() {
   const handleToggleSound = () => {
     const next = !soundEnabled;
     setSoundEnabled(next);
-    soundFx.enabled = next;
+    soundFx.setEnabled(next);
   };
 
   const handleRunCompleted = (
@@ -193,8 +212,10 @@ export default function App() {
                   Ready for Departure
                 </h1>
                 <p className="text-xs text-[#526273] mt-1 font-mono-tabular">
-                  Next: {nextPlayableDistrict.title} · Stars {totalStars}/{maxStars} · Stamps{' '}
-                  {stampsEarned}/{DISTRICTS.length}
+                  {nextNeedsPuzzle
+                    ? `Next: ${nextPlayableDistrict.title} Puzzle`
+                    : `Next: ${nextPlayableDistrict.title}`}{' '}
+                  · Stars {totalStars}/{maxStars} · Stamps {stampsEarned}/{DISTRICTS.length}
                 </p>
               </div>
 
@@ -202,12 +223,15 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() =>
-                    setScreen({ kind: 'scene', districtId: nextPlayableDistrict.id })
+                    setScreen({
+                      kind: nextNeedsPuzzle ? 'puzzle' : 'scene',
+                      districtId: nextPlayableDistrict.id,
+                    })
                   }
                   className="w-full py-3 px-5 rounded-xl bg-gradient-to-b from-[#DC2626] to-[#991B1B] hover:from-[#EF4444] hover:to-[#B91C1C] text-white font-bold text-base shadow-md border border-amber-300/40 flex items-center justify-center gap-2.5 transition-transform active:scale-[0.99] whitespace-nowrap"
                 >
                   <Play className="w-5 h-5 fill-white" />
-                  PLAY ADVENTURE
+                  {nextNeedsPuzzle ? 'PLAY STAMP PUZZLE' : 'PLAY ADVENTURE'}
                 </button>
 
                 <button
@@ -287,7 +311,7 @@ export default function App() {
             <div className="relative z-10 grid grid-cols-4 gap-3.5 flex-1 mt-5">
               {DISTRICTS.map((district, idx) => {
                 const p = progressMap[district.id];
-                const unlocked = idx === 0 || progressMap[DISTRICTS[idx - 1].id]?.completed;
+                const unlocked = idx === 0 || progressMap[DISTRICTS[idx - 1].id]?.stampEarned;
 
                 return (
                   <div
@@ -331,7 +355,7 @@ export default function App() {
                     {!unlocked ? (
                       <div className="flex items-center gap-1.5 text-xs text-slate-400">
                         <Lock className="w-3.5 h-3.5" />
-                        Complete Stop {idx}
+                        Complete Stop {idx} puzzle
                       </div>
                     ) : (
                       <div className="space-y-2">

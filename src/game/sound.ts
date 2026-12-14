@@ -1,6 +1,69 @@
+export type MusicTrack = 'menu' | 'game';
+
 class WebSoundEffects {
   private ctx: AudioContext | null = null;
+  private menuAudio: HTMLAudioElement | null = null;
+  private gameAudio: HTMLAudioElement | null = null;
+  private activeTrack: MusicTrack | null = null;
+  private unlocked = false;
   public enabled = true;
+
+  private ensureAudioElements() {
+    if (typeof window === 'undefined') return;
+    if (!this.menuAudio) {
+      this.menuAudio = new Audio('/assets/audio/menu_theme.wav');
+      this.menuAudio.loop = true;
+      this.menuAudio.volume = 0.36;
+    }
+    if (!this.gameAudio) {
+      this.gameAudio = new Audio('/assets/audio/game_theme.wav');
+      this.gameAudio.loop = true;
+      this.gameAudio.volume = 0.36;
+    }
+  }
+
+  public unlockAndSyncMusic(track?: MusicTrack) {
+    this.unlocked = true;
+    if (track) {
+      this.playMusic(track);
+    } else if (this.activeTrack) {
+      this.playMusic(this.activeTrack);
+    }
+  }
+
+  public playMusic(track: MusicTrack) {
+    this.activeTrack = track;
+    this.ensureAudioElements();
+    const target = track === 'menu' ? this.menuAudio : this.gameAudio;
+    const other = track === 'menu' ? this.gameAudio : this.menuAudio;
+
+    if (other && !other.paused) {
+      other.pause();
+      other.currentTime = 0;
+    }
+
+    if (!this.enabled) {
+      if (target && !target.paused) target.pause();
+      return;
+    }
+
+    if (target && this.unlocked) {
+      target.play().catch(() => {
+        // Ignore browser autoplay restrictions prior to gesture
+      });
+    }
+  }
+
+  public setEnabled(next: boolean) {
+    this.enabled = next;
+    if (!next) {
+      if (this.menuAudio && !this.menuAudio.paused) this.menuAudio.pause();
+      if (this.gameAudio && !this.gameAudio.paused) this.gameAudio.pause();
+    } else if (this.activeTrack) {
+      this.unlocked = true;
+      this.playMusic(this.activeTrack);
+    }
+  }
 
   private ensureContext(): AudioContext | null {
     if (!this.enabled || typeof window === 'undefined') return null;
